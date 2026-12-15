@@ -7,6 +7,8 @@ This is my eSIM catalogue and order management assessment project. It imports pr
 Start the app, then open a page below:
 Listing & Pricing is the home page. The other pages are linked in the navbar.
 
+<img width="1507" height="807" alt="Screenshot 2026-12-15 at 9 57 32 AM" src="https://github.com/user-attachments/assets/0809c6a9-34e9-42f6-9fd5-c32d7329973f" />
+
 Listing & Pricing
 [http://localhost:3000/](http://localhost:3000/)
 Browse grouped listings, edit names and prices, and add items to a mock order cart.
