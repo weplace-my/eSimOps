@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>eSimOps - Incoming Orders</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/styles.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container d-flex flex-wrap align-items-center gap-2">
+            <a class="navbar-brand fw-bold" href="/">eSimOps</a>
+            <div class="navbar-nav flex-row flex-wrap">
+            <a class="nav-link px-3 " href="/">Listing &amp; Pricing</a>
+            <a class="nav-link px-3 active fw-semibold" href="/orders.html" aria-current="page">Incoming Orders</a>
+            <a class="nav-link px-3 " href="/refunds.html">Refunds</a>
+            <a class="nav-link px-3 " href="/reports.html">Reports</a>
+            <a class="nav-link px-3 " href="/config.html">Config</a>
+            </div>
+        </div>
+    </nav>
+    <main class="container py-4">
+        <h2>Incoming Orders</h2>
+        <p class="text-muted">Review incoming orders and eSIM delivery status.</p>
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card h-100"><div class="card-body"><div class="text-muted">Total Orders</div><h3 id="totalOrders" class="mb-0">—</h3></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card h-100"><div class="card-body"><div class="text-muted">Completed Orders</div><h3 id="completedOrders" class="mb-0">—</h3></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card h-100"><div class="card-body"><div class="text-muted">Failed Orders</div><h3 id="failedOrders" class="mb-0">—</h3></div></div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card h-100"><div class="card-body"><div class="text-muted">Pending Delivery</div><h3 id="pendingOrders" class="mb-0">—</h3></div></div>
+            </div>
+        </div>
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-md-6">
+                <div class="card h-100"><div class="card-body"><div class="text-muted">Total Profit (RM)</div><h3 id="totalProfit" class="mb-1">—</h3><small class="text-muted">Excludes refunded orders</small></div></div>
+            </div>
+            <div class="col-12 col-md-6">
+                <div class="card h-100"><div class="card-body"><div class="text-muted">Total Refunds (RM)</div><h3 id="totalRefunds" class="mb-1">—</h3><small class="text-muted">Given back to buyers</small></div></div>
+            </div>
+        </div>
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label" for="dateFrom">From</label><input type="date" class="form-control" id="dateFrom"></div>
+                    <div class="col-md-3"><label class="form-label" for="dateTo">To</label><input type="date" class="form-control" id="dateTo"></div>
+                    <div class="col-md-3"><label class="form-label" for="platformFilter">Platform</label><select id="platformFilter" class="form-select">
+                                <option value="">All platforms</option>
+                                <option value="WEB">Website</option>
+                                <option value="SP">Shopee</option>
+                                <option value="LZ">Lazada</option>
+                            </select></div>
+                    <div class="col-md-3"><label class="form-label" for="orderStatusFilter">Status</label><select id="orderStatusFilter" class="form-select"><option value="">All statuses</option><option value="PENDING">Pending</option><option value="COMPLETED">Completed</option><option value="FAILED">Failed</option><option value="REFUND_PENDING">Refund pending</option><option value="REFUNDED">Refunded</option></select></div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header">Orders</div>
+            <div class="card-body">
+                <div class="alert alert-info small" role="note">
+                    <strong>Profit source:</strong> Paid amount (RM) minus the order’s saved platform commission, eSIM cost (USD converted using each unit’s saved rate), and buyer refund, plus provider credit. Commission is 0.00% by default and can be set in Config.
+                </div>
+                <p id="ordersMessage" class="small mb-3" role="status"></p>
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle table-text-small">
+                        <thead><tr><th>Date &amp; Time</th><th>Order No.</th><th>Platform</th><th>Items</th><th>Profit Calculation</th><th>Profit per Order (RM)</th><th>Delivery</th><th>Order Status</th><th>Actions</th></tr></thead>
+                        <tbody id="ordersTable"><tr><td colspan="9" class="text-center text-muted py-4">Loading orders...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div class="modal fade" id="orderStatusModal" tabindex="-1" aria-labelledby="orderStatusTitle" aria-hidden="true">
+        <div class="modal-dialog"><div class="modal-content">
+            <form id="orderStatusForm">
+                <div class="modal-header"><h5 class="modal-title" id="orderStatusTitle">Update order status</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+                <div class="modal-body">
+                    <p id="statusOrderLabel" class="mb-3"></p>
+                    <label class="form-label" for="orderStatusSelect">Status</label>
+                    <select id="orderStatusSelect" class="form-select" required>
+                        <option value="PENDING">Pending</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="FAILED">Failed</option>
+                        <option value="REFUND">Refund</option>
+                    </select>
+                    <p id="refundStatusNote" class="form-text mt-2" hidden>Refund creates a pending request through the platform webhook. An admin can finish it on the Refunds page.</p>
+                    <p id="orderStatusMessage" class="small mt-3 mb-0" role="status"></p>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button id="orderStatusSubmit" type="submit" class="btn btn-primary">Save status</button></div>
+            </form>
+        </div></div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const orderStatusModal = new bootstrap.Modal(document.getElementById('orderStatusModal'));
+        let selectedStatusOrder = null;
+        for (const id of ['dateFrom', 'dateTo', 'platformFilter', 'orderStatusFilter']) {
+            document.getElementById(id).addEventListener('change', loadOrders);
+        }
+        document.getElementById('orderStatusForm').addEventListener('submit', submitOrderStatus);
+        document.getElementById('orderStatusSelect').addEventListener('change', updateRefundStatusNote);
+
+        function getApiUrl(endpoint) {
+            const base = localStorage.getItem('eSimOpsBackendUrl') || window.location.origin;
+            return base.replace(/\/+$/, '') + '/api' + endpoint;
+        }
+
+        async function request(endpoint, method = 'GET', body) {
+            const response = await fetch(getApiUrl(endpoint), {
+                method,
+                headers: body ? { 'Content-Type': 'application/json' } : {},
+                body: body ? JSON.stringify(body) : undefined
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || 'Request failed');
+            return result;
+        }
+
+        function addCell(row, value) {
+            const cell = row.insertCell();
+            cell.textContent = value;
+            return cell;
+        }
+
+        function platformName(code) {
+            return ({ WEB: 'Website', SP: 'Shopee', LZ: 'Lazada' })[code] || code;
+        }
+
+        function dateKeyInKualaLumpur(value) {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit'
+            }).formatToParts(new Date(value));
+            return ['year', 'month', 'day'].map(type => parts.find(part => part.type === type).value).join('-');
+        }
+
+        function updateOrderCounts(orders) {
+            // Refunded orders stay visible in the table, but are left out of all counts.
+            const countedOrders = orders.filter(order => order.status !== 'REFUNDED');
+            document.getElementById('totalOrders').textContent = countedOrders.length;
+            document.getElementById('completedOrders').textContent = countedOrders.filter(order => order.status === 'COMPLETED').length;
+            document.getElementById('failedOrders').textContent = countedOrders.filter(order => order.status === 'FAILED').length;
+            document.getElementById('pendingOrders').textContent = countedOrders.filter(order =>
+                order.refund?.status !== 'PENDING' && order.units.some(unit => unit.fulfillmentStatus === 'PENDING' && unit.providerStatus !== 'FAILED')
+            ).length;
+
+            const totalProfit = document.getElementById('totalProfit');
+            const profits = countedOrders.map(order => Number(order.profit?.amount));
+            totalProfit.textContent = profits.every(Number.isFinite)
+                ? 'RM ' + profits.reduce((sum, amount) => sum + amount, 0).toFixed(2)
+                : 'Unavailable';
+
+            const buyerRefunds = orders
+                .filter(order => order.refund?.status === 'REFUNDED')
+                .reduce((sum, order) => sum + Number(order.refund.buyerRefundAmount || 0), 0);
+            document.getElementById('totalRefunds').textContent = 'RM ' + buyerRefunds.toFixed(2);
+        }
+
+        function deliveryLabel(order) {
+            if (!order.units.length) return 'No eSIM units';
+            if (order.refund?.status === 'PENDING' || order.status === 'REFUND_PENDING') return 'Cancelled';
+            if (order.units.every(unit => unit.providerStatus === 'FAILED')) return 'Provider purchase failed';
+            if (order.units.every(unit => unit.fulfillmentStatus === 'REFUNDED')) return 'Refunded';
+            const fulfilledCount = order.units.filter(unit => unit.fulfillmentStatus === 'FULFILLED').length;
+            if (fulfilledCount === order.units.length) return 'Delivered';
+            if (fulfilledCount > 0) return `${fulfilledCount}/${order.units.length} delivered`;
+            return 'Pending delivery';
+        }
+
+        function profitCalculationLines(order) {
+            const breakdown = order.profit?.breakdown;
+            if (!breakdown) return ['Calculation unavailable'];
+            return [
+                `Paid RM ${Number(breakdown.paidMyr).toFixed(2)}`,
+                `− Cost RM ${Number(breakdown.costMyr).toFixed(2)}`,
+                    `− Commission RM ${Number(breakdown.commissionMyr).toFixed(2)} (${Number(breakdown.commissionPercent).toFixed(2)}%)`,
+                `− Buyer refund RM ${Number(breakdown.buyerRefundMyr).toFixed(2)}`,
+                `+ Provider credit RM ${Number(breakdown.providerCreditMyr).toFixed(2)}`
+            ];
+        }
+
+        function addItemsCell(row, order) {
+            const cell = row.insertCell();
+            cell.style.minWidth = '260px';
+            const groups = new Map();
+            for (const unit of order.units) {
+                if (!groups.has(unit.variationId)) groups.set(unit.variationId, []);
+                groups.get(unit.variationId).push(unit);
+            }
+
+            for (const [variationId, units] of groups) {
+                const item = document.createElement('div');
+                item.className = 'mb-2';
+                const listing = units[0].variation.listing;
+                const label = listing?.planName || units[0].product.productName;
+                const name = document.createElement('div');
+                name.textContent = `${label} × ${units.length}`;
+                item.append(name);
+                const details = document.createElement('small');
+                details.className = 'd-flex flex-wrap gap-1 mt-1';
+                const availableUnits = units.filter(unit => unit.hasQr && unit.providerStatus !== 'FAILED');
+                if (order.deliveryToken) {
+                    for (const unit of availableUnits) {
+                        const link = document.createElement('a');
+                        link.href = `/qr/?token=${encodeURIComponent(order.deliveryToken)}&variationId=${encodeURIComponent(variationId)}&unitNumber=${encodeURIComponent(unit.unitNumber)}`;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                        link.className = 'badge text-bg-success text-decoration-none';
+                        link.textContent = `QR${unit.unitNumber}`;
+                        details.append(link);
+                    }
+                }
+                if (!availableUnits.length) {
+                    details.className = 'd-block text-muted small mt-1';
+                    details.textContent = 'QR unavailable';
+                }
+                item.append(details);
+                cell.append(item);
+            }
+            return cell;
+        }
+
+        function updateRefundStatusNote() {
+            document.getElementById('refundStatusNote').hidden = document.getElementById('orderStatusSelect').value !== 'REFUND';
+        }
+
+        function openOrderStatus(order) {
+            selectedStatusOrder = order;
+            document.getElementById('statusOrderLabel').textContent = `${order.orderNumber} · ${platformName(order.channel)}`;
+            const availableStatuses = ['PENDING', 'COMPLETED', 'FAILED'];
+            const refundPending = order.refund?.status === 'PENDING';
+            const statusSelect = document.getElementById('orderStatusSelect');
+            const submitButton = document.getElementById('orderStatusSubmit');
+            statusSelect.value = refundPending ? 'REFUND' : availableStatuses.includes(order.status) ? order.status : 'PENDING';
+            statusSelect.disabled = refundPending;
+            document.getElementById('orderStatusMessage').textContent = '';
+            submitButton.disabled = refundPending;
+            submitButton.textContent = refundPending ? 'Refund pending' : 'Save status';
+            document.getElementById('refundStatusNote').textContent = refundPending
+                ? 'This refund is awaiting admin review. Update its status on the Refunds page.'
+                : 'Refund creates a pending request through the platform webhook. An admin can finish it on the Refunds page.';
+            updateRefundStatusNote();
+            orderStatusModal.show();
+        }
+
+        async function submitOrderStatus(event) {
+            event.preventDefault();
+            if (!selectedStatusOrder) return;
+            const order = selectedStatusOrder;
+            const status = document.getElementById('orderStatusSelect').value;
+            const submitButton = document.getElementById('orderStatusSubmit');
+            const statusMessage = document.getElementById('orderStatusMessage');
+            if (status === 'REFUND' && !window.confirm(`Create a refund request for ${order.orderNumber}? An admin will review it.`)) return;
+            submitButton.disabled = true;
+            statusMessage.className = 'small mt-3 mb-0 text-muted';
+            statusMessage.textContent = status === 'REFUND' ? 'Sending refund request...' : 'Updating order status...';
+            try {
+                if (status === 'REFUND') {
+                    const webhookPath = ({ WEB: '/webhooks/web', LZ: '/webhooks/lazada', SP: '/webhooks/shopee' })[order.channel] || '/webhooks/mock';
+                    await request(webhookPath, 'POST', {
+                        source: 'MOCK_MARKETPLACE',
+                        event: 'REFUND_REQUESTED',
+                        data: { platform: order.channel, externalOrderId: order.externalOrderId }
+                    });
+                } else {
+                    await request(`/orders/${order.id}/status`, 'PATCH', { status });
+                }
+                orderStatusModal.hide();
+                const message = document.getElementById('ordersMessage');
+                message.className = 'small mb-3 text-success';
+                message.textContent = status === 'REFUND'
+                    ? `Refund request for ${order.orderNumber} is pending admin review.`
+                    : `Order ${order.orderNumber} status updated.`;
+                await loadOrders();
+            } catch (error) {
+                statusMessage.className = 'small mt-3 mb-0 text-danger';
+                statusMessage.textContent = error.message;
+                submitButton.disabled = false;
+            }
+        }
+
+        async function loadOrders() {
+            const table = document.getElementById('ordersTable');
+            try {
+                const allOrders = await request('/orders');
+                const from = document.getElementById('dateFrom').value;
+                const to = document.getElementById('dateTo').value;
+                const platform = document.getElementById('platformFilter').value;
+                const status = document.getElementById('orderStatusFilter').value;
+                if (from && to && from > to) throw new Error('The start date must be before the end date.');
+                const orders = allOrders.filter(order => {
+                    const day = dateKeyInKualaLumpur(order.createdAt);
+                    return (!from || day >= from) && (!to || day <= to) &&
+                        (!platform || order.channel === platform) && (!status || order.status === status);
+                });
+                updateOrderCounts(orders);
+                document.getElementById('ordersMessage').textContent = '';
+                table.replaceChildren();
+                if (!orders.length) {
+                    const row = table.insertRow();
+                    const cell = row.insertCell();
+                    cell.colSpan = 9;
+                    cell.className = 'text-center text-muted py-4';
+                    cell.textContent = allOrders.length ? 'No orders match these filters.' : 'No orders yet.';
+                    return;
+                }
+
+                let missingProfitData = false;
+                for (const order of orders) {
+                    const row = table.insertRow();
+                    addCell(row, new Date(order.createdAt).toLocaleString('en-MY', {
+                        timeZone: 'Asia/Kuala_Lumpur',
+                        year: '2-digit', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit'
+                    }));
+                    addCell(row, order.orderNumber);
+                    addCell(row, platformName(order.channel));
+                    addItemsCell(row, order);
+
+                    const calculationCell = row.insertCell();
+                    calculationCell.className = 'small text-muted text-wrap';
+                    calculationCell.style.width = '190px';
+                    calculationCell.style.minWidth = '190px';
+                    for (const line of profitCalculationLines(order)) {
+                        const detail = document.createElement('div');
+                        detail.textContent = line;
+                        calculationCell.append(detail);
+                    }
+
+                    const profitAmount = Number(order.profit?.amount);
+                    const hasProfit = Number.isFinite(profitAmount);
+                    const profitCell = addCell(row, hasProfit ? 'RM ' + profitAmount.toFixed(2) : 'Unavailable');
+                    profitCell.title = 'Paid minus saved platform commission, eSIM cost, and buyer refund, plus provider credit.';
+                    if (!hasProfit) missingProfitData = true;
+
+                    const deliveryCell = row.insertCell();
+                    const delivery = deliveryLabel(order);
+                    const deliveryBadge = document.createElement('span');
+                    deliveryBadge.className = 'badge ' + (delivery === 'Delivered' ? 'text-bg-success' : ['Refunded', 'Cancelled'].includes(delivery) ? 'text-bg-secondary' : delivery === 'Provider purchase failed' ? 'text-bg-danger' : 'text-bg-warning');
+                    deliveryBadge.textContent = delivery;
+                    deliveryCell.append(deliveryBadge);
+
+                    const statusCell = row.insertCell();
+                    const badge = document.createElement('span');
+                    badge.className = 'badge ' + (order.status === 'REFUNDED' ? 'text-bg-secondary' : order.status === 'COMPLETED' ? 'text-bg-success' : order.status === 'FAILED' ? 'text-bg-danger' : 'text-bg-warning');
+                    badge.textContent = ({ REFUND_PENDING: 'Refund pending', REFUNDED: 'Refunded', PENDING: 'Pending' })[order.status] || order.status;
+                    statusCell.append(badge);
+
+                    const actionCell = row.insertCell();
+                    if (order.status === 'REFUNDED') {
+                        actionCell.textContent = '—';
+                    } else {
+                        const updateButton = document.createElement('button');
+                        updateButton.type = 'button';
+                        updateButton.className = 'btn btn-sm btn-primary text-nowrap';
+                        updateButton.textContent = 'Update';
+                        updateButton.addEventListener('click', () => openOrderStatus(order));
+                        actionCell.append(updateButton);
+                    }
+                }
+
+                if (missingProfitData) {
+                    const message = document.getElementById('ordersMessage');
+                    message.className = 'small mb-3 text-warning-emphasis';
+                    message.textContent = 'Profit data is missing from the backend response. Restart the server to load the updated calculation.';
+                }
+            } catch (error) {
+                table.replaceChildren();
+                const row = table.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = 9;
+                cell.className = 'text-center text-danger py-4';
+                cell.textContent = error.message;
+            }
+        }
+
+        const today = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Kuala_Lumpur',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).formatToParts(new Date());
+
+        const date = ['year', 'month', 'day']
+            .map(type => today.find(part => part.type === type).value)
+            .join('-');
+
+        document.getElementById('dateFrom').value = date;
+        document.getElementById('dateTo').value = date;
+        loadOrders();
+    </script>
+</body>
+</html>

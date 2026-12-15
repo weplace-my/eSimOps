@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>eSimOps - Listing &amp; Pricing</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/2.3.2/css/dataTables.bootstrap5.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/styles.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container d-flex flex-wrap align-items-center gap-2">
+            <a class="navbar-brand fw-bold" href="/">eSimOps</a>
+            <div class="navbar-nav flex-row flex-wrap">
+            <a class="nav-link px-3 active fw-semibold" href="/" aria-current="page">Listing &amp; Pricing</a>
+            <a class="nav-link px-3 " href="/orders.html">Incoming Orders</a>
+            <a class="nav-link px-3 " href="/refunds.html">Refunds</a>
+            <a class="nav-link px-3 " href="/reports.html">Reports</a>
+            <a class="nav-link px-3 " href="/config.html">Config</a>
+            </div>
+        </div>
+    </nav>
+    <main class="container py-4">
+        <h2>Listing &amp; Pricing</h2>
+        <p class="text-muted">View grouped products and manage selling prices in MYR.</p>
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3"><label class="form-label">Platform</label><select id="platformFilter" class="form-select" onchange="renderListings()">
+                                <option value="">All platforms</option>
+                                <option value="WEB">Website</option>
+                                <option value="SP">Shopee</option>
+                                <option value="LZ">Lazada</option>
+                            </select></div>
+                    <div class="col-md-3"><label class="form-label">Country</label><select id="countryFilter" class="form-select" onchange="renderListings()"><option value="">All countries</option></select></div>
+                    <div class="col-md-3"><label class="form-label">Product Type</label><select id="typeFilter" class="form-select" onchange="renderListings()"><option value="">All types</option><option value="DAILY_PACK">Daily Pass</option><option value="DATA_PACK">Standard Data Plan</option></select></div>
+                    <div class="col-md-3"><label class="form-label">Search</label><input id="search" class="form-control" placeholder="Plan name" oninput="renderListings()"></div>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Grouped Listings</span>
+                <button class="btn btn-sm btn-primary" onclick="loadListings()">Refresh</button>
+            </div>
+            <div class="card-body">
+                <p id="listingStatus" class="small" role="status"></p>
+                <div class="table-responsive">
+                    <table id="groupedListingsTable" class="table table-striped align-middle table-text-small">
+                        <thead><tr><th>Plan Name</th><th>Platform</th><th>Country</th><th>Plan Type</th><th>Min Price (RM)</th><th>Max Price (RM)</th><th>Variations</th><th>Actions</th></tr></thead>
+                        <tbody id="listingTable"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="modal fade" id="variationModal" tabindex="-1" aria-labelledby="variationTitle" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="me-3">
+                        <h5 class="modal-title" id="variationTitle"></h5>
+                        <small id="variationSummary" class="text-muted"></small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <div class="d-flex align-items-center gap-2 text-nowrap">
+                            <span class="small">View</span>
+                            <div class="form-check form-switch m-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="editModeToggle"
+                                    aria-label="Switch between view and edit mode" onchange="toggleEditMode()">
+                            </div>
+                            <span class="small">Edit</span>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                </div>
+
+                <div class="modal-body">
+                    <p id="priceStatus" class="small" role="status"></p>
+                    <div class="table-responsive">
+                        <table class="table table-striped align-middle table-text-small">
+                            <thead>
+                                <tr><th>Provider Code</th><th>Data</th><th>Days</th><th>Cost (USD)</th><th>Default (RM)</th><th>Selling Price (RM)</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody id="variationTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <span id="editHint" class="small text-muted me-auto" hidden>Save each variation separately. Leave the selling price blank to restore its default price.</span>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="listingEditModal" tabindex="-1" aria-labelledby="listingEditTitle" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="listingEditTitle">Edit Listing</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="editPlanName" class="form-label">Plan Name</label>
+                    <input id="editPlanName" class="form-control mb-3" maxlength="200">
+
+                    <label for="editPlatform" class="form-label">Platform</label>
+                    <input id="editPlatform" class="form-control mb-3" disabled>
+
+                    <label for="editCountry" class="form-label">Country</label>
+                    <input id="editCountry" class="form-control" disabled>
+
+                    <small class="text-muted d-block mt-2">Platform and country are determined by the grouped provider products.</small>
+                    <p id="listingEditStatus" class="small mb-0 mt-2" role="status"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button id="saveListingButton" type="button" class="btn btn-success" onclick="saveListing()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.datatables.net/2.3.2/js/dataTables.js"></script>
+    <script src="https://cdn.datatables.net/2.3.2/js/dataTables.bootstrap5.js"></script>
+
+    <button id="cartFloatingButton" type="button" class="btn btn-primary shadow position-fixed bottom-0 end-0 m-4 d-none" style="z-index:1040" aria-label="Open order cart">
+        <i class="bi bi-cart3 me-1" aria-hidden="true"></i><span id="cartItemCount">0 items</span> · RM <span id="cartButtonTotal">0.00</span>
+    </button>
+    <div class="toast-container position-fixed bottom-0 start-0 p-3" style="z-index:1080">
+        <div id="cartFeedbackToast" class="toast align-items-center text-bg-success border-0" role="status" aria-live="polite" aria-atomic="true">
+            <div class="d-flex"><div id="cartFeedbackMessage" class="toast-body"></div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>
+        </div>
+    </div>
+    <div class="modal fade" id="purchaseModal" tabindex="-1" aria-labelledby="purchaseTitle" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <form id="purchaseForm" class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="purchaseTitle">Mock Order Cart</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-3 align-items-end">
+                        <div class="col-md-5 col-lg-4">
+                            <label class="form-label" for="cartPlatform">Platform</label>
+                            <select id="cartPlatform" class="form-select" required>
+                                <option value="">Choose a platform</option>
+                                <option value="WEB">Website</option>
+                                <option value="SP">Shopee</option>
+                                <option value="LZ">Lazada</option>
+                            </select>
+                        </div>
+                        <div class="col-md-7 col-lg-8"><p id="cartPlatformNote" class="small text-muted mb-2">Choose the platform, then add items from matching listings. One order can use one platform.</p></div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-text-small align-middle">
+                            <thead><tr><th>Item</th><th>Unit Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
+                            <tbody id="cartItems"><tr><td colspan="5" class="text-center text-muted">Your cart is empty.</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div class="d-flex justify-content-end fs-5 mb-3">Total: <strong id="cartTotal" class="ms-2">RM 0.00</strong></div>
+                    <label class="form-label" for="buyerName">Buyer name</label>
+                    <input id="buyerName" class="form-control mb-3" maxlength="120" required>
+                    <label class="form-label" for="buyerEmail">Buyer email (optional)</label>
+                    <input id="buyerEmail" type="email" class="form-control mb-3">
+                    <label class="form-label mt-3" for="mockProviderResult">Mock provider result</label>
+                    <select id="mockProviderResult" class="form-select">
+                        <option value="SUCCESS" selected>Success</option>
+                        <option value="FAILED">Failure</option>
+                    </select>
+                    <p id="purchaseStatus" class="small mt-3 mb-0" role="status"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary me-auto" onclick="clearCart()">Clear cart</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button id="purchaseSubmit" type="submit" class="btn btn-success">Create Mock Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <script src="/app.js"></script>
+    <script>
+        let listings = [];
+        let cart = [];
+        let selectedListingId = null;
+        let editMode = false;
+        const variationModal = new bootstrap.Modal(document.getElementById('variationModal'));
+        const listingEditModal = new bootstrap.Modal(document.getElementById('listingEditModal'));
+        let editingListingId = null;
+        let listingsDataTable = null;
+        const purchaseModal = new bootstrap.Modal(document.getElementById('purchaseModal'));
+        const cartFeedbackToast = new bootstrap.Toast(document.getElementById('cartFeedbackToast'), { delay: 2600 });
+        document.getElementById('cartFloatingButton').addEventListener('click', openCart);
+        document.getElementById('cartPlatform').addEventListener('change', renderCart);
+
+        function showCartFeedback(message, isError = false) {
+            const toast = document.getElementById('cartFeedbackToast');
+            toast.classList.toggle('text-bg-danger', isError);
+            toast.classList.toggle('text-bg-success', !isError);
+            toast.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+            document.getElementById('cartFeedbackMessage').textContent = message;
+            cartFeedbackToast.show();
+        }
+
+        function countryName(code) {
+            const names = { CN: 'China', TH: 'Thailand', SG: 'Singapore', VN: 'Vietnam', 'HK+MO': 'Hong Kong & Macau' };
+            return names[code] || code;
+        }
+
+        function planTypeName(type) {
+            return ({ DAILY_PACK: 'Daily Pass', DATA_PACK: 'Standard Data Plan' })[type] || type;
+        }
+
+        document.getElementById('purchaseForm').addEventListener('submit', submitMockPurchase);
+
+        document.getElementById('variationModal').addEventListener('hidden.bs.modal', () => {
+            selectedListingId = null;
+            editMode = false;
+        });
+
+        function getApiUrl(endpoint) {
+            const base = localStorage.getItem('eSimOpsBackendUrl') || window.location.origin;
+            return base.replace(/\/+$/, '') + '/api' + endpoint;
+        }
+
+        async function request(endpoint, method = 'GET', data = null) {
+            const response = await fetch(getApiUrl(endpoint), {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: data ? JSON.stringify(data) : undefined
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || 'Request failed');
+            return result;
+        }
+
+        function addCell(row, value) {
+            row.insertCell().textContent = value;
+        }
+
+        function button(text, className, action) {
+            const element = document.createElement('button');
+            element.textContent = text;
+            element.className = className;
+            element.onclick = action;
+            return element;
+        }
+
+        async function loadListings() {
+            const status = document.getElementById('listingStatus');
+            try {
+                listings = await request('/listings');
+
+                const countryFilter = document.getElementById('countryFilter');
+                const selected = countryFilter.value;
+                countryFilter.replaceChildren(new Option('All countries', ''));
+                for (const country of [...new Set(listings.map(l => l.country))].sort()) {
+                    countryFilter.add(new Option(countryName(country), country));
+                }
+                countryFilter.value = [...countryFilter.options].some(o => o.value === selected) ? selected : '';
+
+                renderListings();
+
+                if (selectedListingId !== null) {
+                    const current = listings.find(l => l.id === selectedListingId);
+                    current ? renderVariations() : variationModal.hide();
+                }
+                status.className = 'small text-success';
+                status.textContent = listings.length + ' saved listings.';
+            } catch (error) {
+                status.className = 'small text-danger';
+                status.textContent = error.message;
+            }
+        }
+
+        function renderListings() {
+            const table = document.getElementById('listingTable');
+            const platform = document.getElementById('platformFilter').value;
+            const country = document.getElementById('countryFilter').value;
+            const type = document.getElementById('typeFilter').value;
+            const search = document.getElementById('search').value.toLowerCase();
+            const results = listings.filter(l =>
+                (!platform || l.platform === platform) &&
+                (!country || l.country === country) &&
+                (!type || l.productType === type) &&
+                l.planName.toLowerCase().includes(search)
+            );
+
+            if (listingsDataTable) {
+                listingsDataTable.destroy();
+                listingsDataTable = null;
+            }
+            table.replaceChildren();
+            if (!results.length) {
+                const cell = table.insertRow().insertCell();
+                cell.colSpan = 8;
+                cell.className = 'text-muted text-center py-4';
+                cell.textContent = 'No matching listings. Generate listings from Config if needed.';
+                return;
+            }
+
+            for (const listing of results) {
+                const row = table.insertRow();
+                addCell(row, listing.planName);
+                addCell(row, platformName(listing.platform));
+                addCell(row, countryName(listing.country));
+                addCell(row, planTypeName(listing.productType));
+                addCell(row, Number(listing.minPrice).toFixed(2));
+                addCell(row, Number(listing.maxPrice).toFixed(2));
+                const countButton = button(listing.skuCount, 'btn btn-sm btn-success', () => showVariations(listing.id));
+                countButton.style.minWidth = '48px';
+                countButton.title = 'View variations';
+                row.insertCell().append(countButton);
+                const editButton = button('✎', 'btn btn-sm btn-primary', () => editListing(listing.id));
+                editButton.title = 'Edit listing';
+                editButton.setAttribute('aria-label', 'Edit listing');
+                row.insertCell().append(editButton);
+            }
+            listingsDataTable = new DataTable('#groupedListingsTable', {
+                pageLength: 10,
+                lengthMenu: [10, 25, 50],
+                order: [],
+                language: { emptyTable: 'No grouped listings found.' }
+            });
+        }
+
+        function editListing(id) {
+            const listing = listings.find(l => l.id === id);
+            if (!listing) return;
+
+            editingListingId = id;
+            document.getElementById('editPlanName').value = listing.planName;
+            document.getElementById('editPlatform').value = platformName(listing.platform);
+            document.getElementById('editCountry').value = countryName(listing.country);
+            document.getElementById('listingEditStatus').textContent = '';
+            listingEditModal.show();
+        }
+
+        async function saveListing() {
+            const status = document.getElementById('listingEditStatus');
+            const button = document.getElementById('saveListingButton');
+            const planName = document.getElementById('editPlanName').value.trim();
+
+            button.disabled = true;
+            try {
+                const saved = await request('/listings/' + editingListingId, 'PATCH', { planName });
+                const listing = listings.find(l => l.id === editingListingId);
+                if (listing) listing.planName = saved.planName;
+                renderListings();
+                listingEditModal.hide();
+            } catch (error) {
+                status.className = 'small text-danger mb-0 mt-2';
+                status.textContent = error.message;
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function showVariations(id) {
+            if (!listings.some(l => l.id === id)) return;
+
+            selectedListingId = id;
+            editMode = false;
+            document.getElementById('priceStatus').textContent = '';
+            renderVariations();
+            variationModal.show();
+        }
+
+        function toggleEditMode() {
+            editMode = document.getElementById('editModeToggle').checked;
+            document.getElementById('priceStatus').textContent = '';
+            renderVariations();
+        }
+
+        function updateVariationSummary(listing) {
+            document.getElementById('variationSummary').textContent = listing.skuCount + ' variations';
+        }
+
+        function renderVariations() {
+            const listing = listings.find(l => l.id === selectedListingId);
+            if (!listing) return;
+
+            document.getElementById('variationTitle').textContent = platformName(listing.platform) + ' — ' + listing.planName;
+            document.getElementById('editModeToggle').checked = editMode;
+            document.getElementById('editHint').hidden = !editMode;
+            updateVariationSummary(listing);
+
+            const table = document.getElementById('variationTable');
+            table.replaceChildren();
+
+            for (const v of listing.variations) {
+                const row = table.insertRow();
+                // A saved custom price is shown in green.
+                if (Number(v.sellingPrice) !== Number(v.defaultPrice)) {
+                    row.classList.add('table-success');
+                }
+                addCell(row, v.product.productCode);
+                addCell(row, v.dataAllowance);
+                addCell(row, v.days);
+                addCell(row, formatNumber(v.product.netPrice));
+                addCell(row, formatNumber(v.defaultPrice));
+
+                const sellingCell = row.insertCell();
+                const actionCell = row.insertCell();
+
+                if (!editMode) {
+                    sellingCell.textContent = formatNumber(v.sellingPrice);
+
+                    const purchaseButton = button('', 'btn btn-sm btn-outline-success', () => addToCart(v, listing));
+                    purchaseButton.innerHTML = '<i class="bi bi-cart-plus" aria-hidden="true"></i>';
+                    purchaseButton.title = 'Add to cart';
+                    purchaseButton.setAttribute('aria-label', 'Add to cart');
+                    actionCell.append(purchaseButton);
+                    continue;
+                }
+
+                const input = document.createElement('input');
+                input.type = 'number';
+                input.step = '0.01';
+                input.min = '0.01';
+                input.className = 'form-control form-control-sm';
+                input.value = formatNumber(v.sellingPrice);
+                input.placeholder = 'Default';
+                input.setAttribute('aria-label', 'Selling price for ' + v.dataAllowance + ', ' + v.days + ' days');
+                sellingCell.append(input);
+
+                input.addEventListener('input', () => {
+                    const price = input.value === '' ? v.defaultPrice : input.value;
+                    const changed = Number(price) !== Number(v.sellingPrice);
+                    row.classList.toggle('table-warning', changed);
+                    row.classList.toggle('table-success', !changed && Number(v.sellingPrice) !== Number(v.defaultPrice));
+                });
+
+                const saveButton = button('Save', 'btn btn-sm btn-success', async () => {
+                    saveButton.disabled = true;
+                    input.disabled = true;
+                    try {
+                        await savePrice(listing, v, input, row);
+                    } finally {
+                        saveButton.disabled = false;
+                        input.disabled = false;
+                    }
+                });
+                actionCell.append(saveButton);
+            }
+        }
+
+        function addToCart(variation, listing) {
+            const platformSelect = document.getElementById('cartPlatform');
+            if (platformSelect.value && platformSelect.value !== listing.platform) {
+                showCartFeedback(`Can't add item: this is a ${platformName(listing.platform)} listing, but the cart is set to ${platformName(platformSelect.value)}.`, true);
+                return;
+            }
+            if (!platformSelect.value) platformSelect.value = listing.platform;
+            if (cart.length && cart[0].listing.platform !== listing.platform) {
+                showCartFeedback(`Can't add item: your cart is for ${platformName(cart[0].listing.platform)}. Clear it to switch platforms.`, true);
+                return;
+            }
+            const existing = cart.find(item => item.variation.id === variation.id);
+            if (existing) {
+                if (existing.quantity >= 10) {
+                    showCartFeedback('Maximum quantity for one item is 10.', true);
+                    return;
+                }
+                existing.quantity += 1;
+            } else {
+                cart.push({ variation, listing, quantity: 1 });
+            }
+            renderCart();
+            showCartFeedback(`Added ${listing.planName} to cart.`);
+        }
+
+        function changeCartQuantity(variationId, change) {
+            const item = cart.find(entry => entry.variation.id === variationId);
+            if (!item) return;
+            item.quantity += change;
+            if (item.quantity < 1) cart = cart.filter(entry => entry.variation.id !== variationId);
+            if (item.quantity > 10) item.quantity = 10;
+            renderCart();
+        }
+
+        function clearCart() {
+            cart = [];
+            renderCart();
+        }
+
+        function renderCart() {
+            const table = document.getElementById('cartItems');
+            table.replaceChildren();
+            let total = 0;
+            let unitCount = 0;
+            for (const item of cart) {
+                const unitPrice = Number(item.variation.sellingPrice);
+                const subtotal = unitPrice * item.quantity;
+                total += subtotal;
+                unitCount += item.quantity;
+                const row = table.insertRow();
+                const itemCell = row.insertCell();
+                const itemName = document.createElement('div');
+                itemName.textContent = item.listing.planName;
+                const itemInfo = document.createElement('small');
+                itemInfo.className = 'text-muted';
+                itemInfo.textContent = `${item.variation.dataAllowance} · ${item.variation.days} days`;
+                itemCell.append(itemName, itemInfo);
+                row.insertCell().textContent = 'RM ' + formatNumber(unitPrice);
+
+                const quantityCell = row.insertCell();
+                const quantityControls = document.createElement('div');
+                quantityControls.className = 'd-flex align-items-center gap-1';
+                const decrease = button('−', 'btn btn-sm btn-outline-secondary', () => changeCartQuantity(item.variation.id, -1));
+                decrease.setAttribute('aria-label', 'Decrease quantity');
+                const quantity = document.createElement('span');
+                quantity.textContent = String(item.quantity);
+                const increase = button('+', 'btn btn-sm btn-outline-secondary', () => changeCartQuantity(item.variation.id, 1));
+                increase.disabled = item.quantity >= 10;
+                increase.setAttribute('aria-label', 'Increase quantity');
+                quantityControls.append(decrease, quantity, increase);
+                quantityCell.append(quantityControls);
+
+                row.insertCell().textContent = 'RM ' + formatNumber(subtotal);
+                const removeCell = row.insertCell();
+                const remove = button('×', 'btn btn-sm btn-outline-danger', () => {
+                    cart = cart.filter(entry => entry.variation.id !== item.variation.id);
+                    renderCart();
+                });
+                remove.setAttribute('aria-label', 'Remove item');
+                removeCell.append(remove);
+            }
+
+            if (!cart.length) {
+                const row = table.insertRow();
+                const cell = row.insertCell();
+                cell.colSpan = 5;
+                cell.className = 'text-center text-muted';
+                cell.textContent = 'Your cart is empty.';
+            }
+            document.getElementById('cartTotal').textContent = 'RM ' + formatNumber(total);
+            document.getElementById('cartItemCount').textContent = `${cart.length} item(s) · ${unitCount} unit(s)`;
+            document.getElementById('cartButtonTotal').textContent = formatNumber(total);
+            document.getElementById('cartFloatingButton').classList.toggle('d-none', cart.length === 0);
+            document.getElementById('cartPlatform').disabled = cart.length > 0;
+            document.getElementById('cartPlatformNote').textContent = cart.length
+                ? `Order platform: ${platformName(cart[0].listing.platform)}. Clear the cart to change platform.`
+                : 'Choose the platform, then add items from matching listings. One order can use one platform.';
+            document.getElementById('purchaseSubmit').disabled = cart.length === 0 || !document.getElementById('cartPlatform').value;
+        }
+
+        function openCart() {
+            document.getElementById('purchaseStatus').textContent = '';
+            document.getElementById('mockProviderResult').value = 'SUCCESS';
+            renderCart();
+            purchaseModal.show();
+        }
+
+        async function submitMockPurchase(event) {
+            event.preventDefault();
+            if (!cart.length) return;
+
+            const status = document.getElementById('purchaseStatus');
+            const button = document.getElementById('purchaseSubmit');
+            button.disabled = true;
+            status.className = 'small mt-3 mb-0 text-muted';
+            status.textContent = 'Creating mock order...';
+
+            try {
+                const platform = document.getElementById('cartPlatform').value;
+                const webhookPath = ({ WEB: '/webhooks/web', LZ: '/webhooks/lazada', SP: '/webhooks/shopee' })[platform] || '/webhooks/mock';
+                const result = await request(webhookPath, 'POST', {
+                    source: 'MOCK_MARKETPLACE',
+                    event: 'ORDER_CREATED',
+                    data: {
+                        platform,
+                        items: cart.map(item => ({ variationId: item.variation.id, quantity: item.quantity })),
+                        buyerName: document.getElementById('buyerName').value,
+                        buyerEmail: document.getElementById('buyerEmail').value,
+                        mockProviderResult: document.getElementById('mockProviderResult').value,
+                        externalOrderId: 'DEMO-' + crypto.randomUUID()
+                    }
+                });
+                const order = result.order;
+                const providerSucceeded = order.units.every(unit => unit.providerStatus !== 'FAILED');
+                status.className = 'small mt-3 mb-0 ' + (providerSucceeded ? 'text-success' : 'text-danger');
+                status.textContent = providerSucceeded
+                    ? 'Order ' + order.orderNumber + ' created · ' + order.items.length + ' item(s) · ' + order.units.length + ' eSIM(s) · RM ' + formatNumber(order.totalPrice) + '. Delivery is pending.'
+                    : 'Order ' + order.orderNumber + ' created, but the provider purchase failed. Delivery is unavailable.';
+                cart = [];
+                renderCart();
+            } catch (error) {
+                status.className = 'small mt-3 mb-0 text-danger';
+                status.textContent = error.message;
+            } finally {
+                button.disabled = cart.length === 0;
+            }
+        }
+
+        async function savePrice(listing, variation, input, row) {
+            const status = document.getElementById('priceStatus');
+
+            try {
+                const value = input.value;
+                if (value !== '' && !(Number(value) > 0)) throw new Error('Enter a positive selling price.');
+
+                const saved = await request('/listings/variations/' + variation.id + '/price', 'PATCH', {
+                    overridePrice: value === '' || Number(value) === Number(variation.defaultPrice) ? null : Number(value)
+                });
+
+                variation.overridePrice = saved.overridePrice;
+                variation.sellingPrice = saved.overridePrice ?? saved.defaultPrice;
+
+                input.value = formatNumber(variation.sellingPrice);
+                row.classList.remove('table-warning');
+                row.classList.add('table-success');
+
+                const prices = listing.variations.map(v => Number(v.sellingPrice));
+                listing.minPrice = Math.min(...prices);
+                listing.maxPrice = Math.max(...prices);
+
+                renderListings();
+                updateVariationSummary(listing);
+                status.className = 'small text-success';
+                status.textContent = saved.platform === 'WEB' ? 'Price saved.' : 'Price saved. Marketplace price update is mocked.';
+            } catch (error) {
+                status.className = 'small text-danger';
+                status.textContent = error.message;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadListings);
+    </script>
+
+</body>
+</html>

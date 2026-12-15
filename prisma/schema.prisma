@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Product {
+  id             Int      @id @default(autoincrement())
+  productCode    String   @unique
+  productName    String
+  productType    String
+  countryCodes   String
+  netPrice       Decimal
+  usagePeriod    Int
+  validityPeriod Int
+  highSpeed      String?
+  dataTotal      Int?
+  dataUnit       String?
+  activeType     String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  variations     ListingVariation[]
+  orderUnits     OrderUnit[]
+  orderItems     OrderItem[]
+}
+ 
+model PlatformConfig {
+  platform         String   @id
+  markup           Decimal  @default(1.50)
+  exchangeRate     Decimal  @default(4.00)
+  commissionPercent Decimal @default(0.00)
+  updatedAt        DateTime @updatedAt
+
+  @@map("platform_configs")
+}
+
+model Listing {
+  id          Int      @id @default(autoincrement())
+  groupKey    String   @unique
+  planName    String
+  platform    String
+  country     String
+  productType String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  variations  ListingVariation[]
+
+  @@index([platform, country, productType])
+  @@map("listings")
+}
+
+model ListingVariation {
+  id            Int      @id @default(autoincrement())
+  listingId     Int
+  productId     Int
+  platform      String
+  dataAllowance String
+  days          Int
+  defaultPrice  Decimal
+  overridePrice Decimal?
+  currency      String   @default("MYR")
+  isActive      Boolean  @default(true)
+  listing       Listing  @relation(fields: [listingId], references: [id])
+  product       Product  @relation(fields: [productId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  priceUpdates  MarketplacePriceUpdate[]
+  orderUnits    OrderUnit[]
+  orderItems    OrderItem[]
+
+  @@unique([platform, productId])
+  @@unique([listingId, dataAllowance, days])
+  @@index([listingId])
+  @@map("listing_variations")
+}
+
+model MarketplacePriceUpdate {
+  id          Int      @id @default(autoincrement())
+  variationId Int
+  platform    String
+  price       Decimal
+  currency    String   @default("MYR")
+  status      String   @default("MOCK_SENT")
+  createdAt   DateTime @default(now())
+
+  variation   ListingVariation @relation(fields: [variationId], references: [id])
+
+  @@index([variationId])
+  @@map("marketplace_price_updates")
+}
+
+ 
+model Order {
+  id              Int         @id @default(autoincrement())
+  orderNumber     String      @unique
+  channel         String
+  externalOrderId String      @unique
+  buyerName       String
+  buyerEmail      String?
+  currency        String      @default("MYR")
+  totalPrice      Decimal
+  commissionPercent Decimal   @default(0.00)
+  deliveryToken   String?     @unique
+  status          String      @default("PENDING")
+  refundedAt      DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  items           OrderItem[]
+  units           OrderUnit[]
+  refund          Refund?
+
+  @@index([channel, createdAt])
+  @@index([status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id          Int                 @id @default(autoincrement())
+  orderId     Int
+  variationId Int
+  productId   Int
+  quantity    Int
+  unitPrice   Decimal
+  lineTotal   Decimal
+  createdAt   DateTime            @default(now())
+  order       Order               @relation(fields: [orderId], references: [id])
+  variation   ListingVariation    @relation(fields: [variationId], references: [id])
+  product     Product             @relation(fields: [productId], references: [id])
+  units       OrderUnit[]
+
+  @@unique([orderId, variationId])
+  @@index([productId])
+  @@index([variationId])
+  @@map("order_items")
+}
+
+model OrderUnit {
+  id              Int              @id @default(autoincrement())
+  orderId         Int
+  orderItemId     Int?
+  variationId     Int
+  productId       Int
+  unitNumber      Int
+  sellingPrice    Decimal
+  costUsd         Decimal
+  exchangeRate    Decimal
+  providerStatus  String           @default("PENDING")
+  fulfillmentStatus String         @default("PENDING")
+  providerOrderNo String?          @unique
+  idempotencyKey  String           @unique
+  iccid           String?          @unique
+  activationCode  String?
+  lpaString       String?
+  createdAt       DateTime         @default(now())
+  order           Order            @relation(fields: [orderId], references: [id])
+  orderItem       OrderItem?       @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+  variation       ListingVariation @relation(fields: [variationId], references: [id])
+  product         Product          @relation(fields: [productId], references: [id])
+
+  @@unique([orderId, variationId, unitNumber])
+  @@index([providerStatus])
+  @@map("order_units")
+}
+
+model Refund {
+  id                  Int      @id @default(autoincrement())
+  orderId             Int      @unique
+  buyerRefundAmount   Decimal
+  providerCreditUsd   Decimal
+  exchangeRate        Decimal  @default(4.00)
+  status              String   @default("PENDING")
+  previousOrderStatus String   @default("PENDING")
+  createdAt           DateTime @default(now())
+  order               Order    @relation(fields: [orderId], references: [id])
+
+  @@map("refunds")
+}

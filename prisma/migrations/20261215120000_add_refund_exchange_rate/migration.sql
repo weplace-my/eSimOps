@@ -1,0 +1,1 @@
+ALTER TABLE "refunds" ADD COLUMN "exchangeRate" DECIMAL NOT NULL DEFAULT 4.00;

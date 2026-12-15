@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>eSimOps - Refunds</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/styles.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <nav class="navbar navbar-dark bg-dark"><div class="container d-flex flex-wrap align-items-center gap-2">
+        <a class="navbar-brand fw-bold" href="/">eSimOps</a><div class="navbar-nav flex-row flex-wrap">
+            <a class="nav-link px-3" href="/">Listing &amp; Pricing</a><a class="nav-link px-3" href="/orders.html">Incoming Orders</a>
+            <a class="nav-link px-3 active fw-semibold" href="/refunds.html" aria-current="page">Refunds</a><a class="nav-link px-3" href="/reports.html">Reports</a><a class="nav-link px-3" href="/config.html">Config</a>
+        </div>
+    </div></nav>
+    <main class="container py-4">
+        <h2>Refunds</h2><p class="text-muted">Review requests, enter what the buyer gets back and what the provider credits, then update the status.</p>
+        <div class="card mb-3"><div class="card-body"><div class="row g-3">
+            <div class="col-md-4"><label class="form-label" for="refundPlatformFilter">Platform</label><select id="refundPlatformFilter" class="form-select"><option value="">All platforms</option><option value="WEB">Website</option><option value="SP">Shopee</option><option value="LZ">Lazada</option></select></div>
+            <div class="col-md-4"><label class="form-label" for="refundStatusFilter">Refund status</label><select id="refundStatusFilter" class="form-select"><option value="">All statuses</option><option value="PENDING">Pending</option><option value="REFUNDED">Refunded</option><option value="REJECTED">Rejected</option></select></div>
+            <div class="col-md-4"><label class="form-label" for="refundOrderFilter">Order number</label><input id="refundOrderFilter" class="form-control" placeholder="Search order number"></div>
+        </div></div></div>
+        <div id="refundsMessage" class="small mb-3" role="status"></div>
+        <div class="card"><div class="card-header">Refund requests</div><div class="card-body"><div class="table-responsive">
+            <table class="table table-striped align-middle table-text-small"><thead><tr><th>Order No.</th><th>Platform</th><th>eSIM</th><th>Buyer Paid (RM)</th><th>Buyer Give-back (RM)</th><th>Provider Credit (RM)</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="refundsTable"><tr><td colspan="8" class="text-center text-muted py-4">Loading refunds...</td></tr></tbody>
+            </table>
+        </div></div></div>
+    </main>
+    <div class="modal fade" id="refundEditModal" tabindex="-1" aria-labelledby="refundEditTitle" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+        <form id="refundEditForm"><div class="modal-header"><h5 class="modal-title" id="refundEditTitle">Update refund</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+            <div class="modal-body"><p id="refundEditOrder" class="mb-3"></p>
+                <div class="mb-3"><label class="form-label" for="refundStatus">Refund status</label><select id="refundStatus" class="form-select" required><option value="PENDING">Pending</option><option value="REFUNDED">Refunded</option><option value="REJECTED">Rejected</option></select></div>
+                <div class="mb-3"><label class="form-label" for="buyerGiveBack">Buyer give-back (RM)</label><input id="buyerGiveBack" class="form-control" type="number" min="0" step="0.01" required></div>
+                <div><label class="form-label" for="providerCredit">Provider credit (RM)</label><input id="providerCredit" class="form-control" type="number" min="0" step="0.01" required><div class="form-text">Enter 0.00 if the provider gave no credit.</div></div>
+                <p id="editMessage" class="small mt-3 mb-0" role="status"></p>
+            </div><div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button id="saveRefund" type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div></div></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const editModal = new bootstrap.Modal(document.getElementById('refundEditModal'));
+        let selectedRefund = null;
+        let refundRecords = [];
+        for (const filterId of ['refundPlatformFilter', 'refundStatusFilter', 'refundOrderFilter']) {
+            document.getElementById(filterId).addEventListener(filterId === 'refundOrderFilter' ? 'input' : 'change', renderRefunds);
+        }
+        const baseUrl = () => (localStorage.getItem('eSimOpsBackendUrl') || window.location.origin).replace(/\/+$/, '');
+        async function request(path, method = 'GET', body) {
+            const response = await fetch(`${baseUrl()}/api${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || 'Request failed');
+            return result;
+        }
+        const platformName = code => ({ WEB: 'Website', SP: 'Shopee', LZ: 'Lazada' })[code] || code;
+        const money = value => Number(value || 0).toFixed(2);
+        function refundItemsLabel(units) {
+            const groups = new Map();
+            for (const unit of units) {
+                const key = unit.variationId;
+                if (!groups.has(key)) groups.set(key, { name: unit.variation.listing.planName || unit.product.productName, quantity: 0 });
+                groups.get(key).quantity += 1;
+            }
+            return [...groups.values()].map(item => `${item.name} × ${item.quantity}`).join(', ');
+        }
+        function openEdit(refund) {
+            selectedRefund = refund;
+            document.getElementById('refundEditOrder').textContent = `${refund.order.orderNumber} · ${platformName(refund.order.channel)}`;
+            document.getElementById('refundStatus').value = refund.status;
+            document.getElementById('buyerGiveBack').value = money(refund.buyerRefundAmount);
+            document.getElementById('providerCredit').value = money(refund.providerCreditMyr);
+            document.getElementById('editMessage').textContent = '';
+            document.getElementById('saveRefund').disabled = refund.status === 'REFUNDED';
+            editModal.show();
+        }
+        document.getElementById('refundEditForm').addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!selectedRefund) return;
+            const save = document.getElementById('saveRefund');
+            const message = document.getElementById('editMessage');
+            save.disabled = true; message.className = 'small mt-3 mb-0 text-muted'; message.textContent = 'Saving...';
+            try {
+                await request(`/refunds/${selectedRefund.id}`, 'PATCH', {
+                    status: document.getElementById('refundStatus').value,
+                    buyerRefundAmount: document.getElementById('buyerGiveBack').value,
+                    providerCreditMyr: document.getElementById('providerCredit').value
+                });
+                editModal.hide();
+                const pageMessage = document.getElementById('refundsMessage'); pageMessage.className = 'small mb-3 text-success'; pageMessage.textContent = 'Refund updated.';
+                await loadRefunds();
+            } catch (error) { message.className = 'small mt-3 mb-0 text-danger'; message.textContent = error.message; save.disabled = false; }
+        });
+        async function loadRefunds() {
+            const table = document.getElementById('refundsTable');
+            try {
+                refundRecords = await request('/refunds');
+                renderRefunds();
+            } catch (error) { table.replaceChildren(); const row = table.insertRow(); const cell = row.insertCell(); cell.colSpan = 8; cell.className = 'text-center text-danger py-4'; cell.textContent = error.message; }
+        }
+        function renderRefunds() {
+            const table = document.getElementById('refundsTable');
+            table.replaceChildren();
+            const platform = document.getElementById('refundPlatformFilter').value;
+            const status = document.getElementById('refundStatusFilter').value;
+            const orderNumber = document.getElementById('refundOrderFilter').value.trim().toLowerCase();
+            const filteredRefunds = refundRecords.filter(refund =>
+                (!platform || refund.order.channel === platform) &&
+                (!status || refund.status === status) &&
+                (!orderNumber || refund.order.orderNumber.toLowerCase().includes(orderNumber))
+            );
+            if (!refundRecords.length || !filteredRefunds.length) {
+                const row = table.insertRow(); const cell = row.insertCell(); cell.colSpan = 8; cell.className = 'text-center text-muted py-4';
+                cell.textContent = refundRecords.length ? 'No refund requests match these filters.' : 'No refund requests yet.';
+                return;
+            }
+            for (const refund of filteredRefunds) {
+                    const row = table.insertRow(); const order = refund.order;
+                    row.insertCell().textContent = order.orderNumber;
+                    row.insertCell().textContent = platformName(order.channel);
+                    row.insertCell().textContent = refundItemsLabel(order.units);
+                    row.insertCell().textContent = `RM ${money(order.totalPrice)}`;
+                    row.insertCell().textContent = `RM ${money(refund.buyerRefundAmount)}`;
+                    row.insertCell().textContent = `RM ${money(refund.providerCreditMyr)}`;
+                    const statusCell = row.insertCell(); const badge = document.createElement('span'); badge.className = 'badge ' + (refund.status === 'REFUNDED' ? 'text-bg-success' : refund.status === 'REJECTED' ? 'text-bg-secondary' : 'text-bg-warning'); badge.textContent = ({ PENDING: 'Pending', REFUNDED: 'Refunded', REJECTED: 'Rejected' })[refund.status] || refund.status; statusCell.append(badge);
+                    const action = row.insertCell(); const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-sm btn-primary'; button.textContent = 'Edit'; button.disabled = refund.status === 'REFUNDED'; button.addEventListener('click', () => openEdit(refund)); action.append(button);
+            }
+        }
+        loadRefunds();
+    </script>
+</body>
+</html>
