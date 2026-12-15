@@ -5,21 +5,28 @@ This is my eSIM catalogue and order management assessment project. It imports pr
 ## Pages
 
 Start the app, then open a page below:
-
-
-| Listing & Pricing | [http://localhost:3000/](http://localhost:3000/) | Browse grouped listings, edit names and prices, and add items to a mock order cart. |
-| Incoming Orders | [http://localhost:3000/orders.html](http://localhost:3000/orders.html) | Filter orders, check delivery and profit, update order status, or request a mock refund. Each eSIM unit has its own QR link. |
-| Refunds | [http://localhost:3000/refunds.html](http://localhost:3000/refunds.html) | Review refund requests and enter the buyer give-back and provider credit separately in RM. |
-| Reports | [http://localhost:3000/reports.html](http://localhost:3000/reports.html) | View sales, costs, refunds, and profit by platform and order. The figures use mock order data. |
-| Config | [http://localhost:3000/config.html](http://localhost:3000/config.html) | Set the backend URL, import CSV or JSON data, change pricing settings, and regenerate listings. |
-
 Listing & Pricing is the home page. The other pages are linked in the navbar.
+
+[Listing & Pricing](http://localhost:3000/) 
+Browse grouped listings, edit names and prices, and add items to a mock order cart.
+
+[Incoming Orders](http://localhost:3000/orders.html)
+Filter orders, check delivery and profit, update order status, or request a mock refund. Each eSIM unit has its own QR link.
+
+[Refunds](http://localhost:3000/refunds.html)
+Review refund requests and enter the buyer give-back and provider credit separately in RM.
+
+[Reports](http://localhost:3000/reports.html) 
+View sales, costs, refunds, and profit by platform and order. The figures use mock order data.
+
+[Config](http://localhost:3000/config.html) 
+Set the backend URL, import CSV or JSON data, change pricing settings, and regenerate listings.
 
 ## Why I used these tools
 
-The assessment asks for JavaScript or TypeScript and Prisma, so I chose Node.js with Express for the backend. Prisma defines the database models and migrations. I used SQLite so the project can run locally without setting up a separate database server.
+The assessment required for JavaScript or TypeScript and Prisma, so I chose Node.js with Express for the backend. Prisma defines the database models and migrations. I used SQLite so the project can run locally without setting up a separate database server.
 
-I used Bootstrap 5 for the forms, datatables, navigation, and modals. A browser UI seemed easier to follow for importing products, editing listings, and trying orders than a CLI. The current UI is plain HTML and JavaScript. If I had more time, I would move it to Vue.js.
+I used vanilla HTML with Bootstrap 5 CDN for basic UI. A browser UI seemed easier to follow for importing products, editing listings, and trying orders than a CLI. The current UI is plain HTML and JavaScript. If I had more time, I would move it to Vue.js.
 
 The other libraries are `multer` for file uploads, `csv-parse` for reading CSV files, DataTables for browsing listings, and QRCode.js for drawing the demo QR codes. Bootstrap, DataTables, Bootstrap Icons, and QRCode.js are loaded from CDNs.
 
@@ -100,7 +107,7 @@ Paid amount (RM)
 = profit (RM)
 ```
 
-Commission is set to **0%** because I don’t have a confirmed rate. The app does not connect to Shopee escrow or Lazada finance transactions, so the paid amount and commission are not real settlement figures. Refunded orders are excluded from order and profit totals; completed buyer give-backs are shown separately.
+Commission is assumpted as  0% because I don’t have a confirmed rate. The app does not connect to Shopee escrow or Lazada finance transactions, so the paid amount and commission are not real settlement figures. Refunded orders are excluded from order and profit totals; completed buyer give-backs are shown separately.
 
 Marketplace webhooks, provider purchases, listing price updates, and eSIM credentials are mocked. A successful mock purchase creates a sample LPA string and QR code. I assume the buyer scans the QR, then activates the eSIM through the page; the button marks that unit as delivered. This shows the flow but does not provision a real eSIM. Refunds are entered manually because the assessment says the provider has no refund API. Pending and completed refunds block QR display and activation.
 
@@ -121,9 +128,8 @@ npm run seed
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The example environment uses `DATABASE_URL="file:./dev.db"` (the file at `prisma/dev.db`) and `PORT=3000`. Keep `.env` local.
-
-The seed command imports `data/provider-products.json` and creates the default listings using the saved platform settings.
+Open http://localhost:3000 in web browser. 
+The example environment uses `DATABASE_URL="file:./dev.db"` (the file at `prisma/dev.db`) and `PORT=3000`. Keep `.env` local.
 
 ### Run the preloaded ZIP copy
 
@@ -147,12 +153,12 @@ Run the tests with:
 npm test
 ```
 
-p/s: Not implemented
+p/s: Tests are not implemented
 
 ## What I would do next if have more time
 
 - implement automated test for list grouping, order creation, multiple quantities, webhook duplicates, QR activation, or refunds.
-- Use actual marketplace settlement and commission data in the reports.
+- Save platform commission in config, actual marketplace settlement and commission data in the profit calculation reports.
 - Confirm the QR delivery flow with a real eSIM provider.
 - Move the frontend to Vue.js.
 - Add polling or backup process to catch marketplace events missed by webhooks.
