@@ -7,19 +7,19 @@ This is my eSIM catalogue and order management assessment project. It imports pr
 Start the app, then open a page below:
 Listing & Pricing is the home page. The other pages are linked in the navbar.
 
-[Listing & Pricing](http://localhost:3000/) 
+[Listing & Pricing](http://localhost:3000/) /
 Browse grouped listings, edit names and prices, and add items to a mock order cart.
 
-[Incoming Orders](http://localhost:3000/orders.html)
+[Incoming Orders](http://localhost:3000/orders.html) /orders.html
 Filter orders, check delivery and profit, update order status, or request a mock refund. Each eSIM unit has its own QR link.
 
-[Refunds](http://localhost:3000/refunds.html)
+[Refunds](http://localhost:3000/refunds.html) /refunds.html
 Review refund requests and enter the buyer give-back and provider credit separately in RM.
 
-[Reports](http://localhost:3000/reports.html) 
+[Reports](http://localhost:3000/reports.html) /reports.html
 View sales, costs, refunds, and profit by platform and order. The figures use mock order data.
 
-[Config](http://localhost:3000/config.html) 
+[Config](http://localhost:3000/config.html) /config.html
 Set the backend URL, import CSV or JSON data, change pricing settings, and regenerate listings.
 
 ## Why I used these tools
@@ -34,24 +34,9 @@ The other libraries are `multer` for file uploads, `csv-parse` for reading CSV f
 
 I keep the provider catalogue, shop listings, and order history in separate tables. A listing variation connects one provider product to one platform listing. Each purchased unit gets its own row so that a quantity of two can have two QR codes and two delivery statuses.
 
-```mermaid
-erDiagram
-    Product ||--o{ ListingVariation : supplies
-    Listing ||--|{ ListingVariation : groups
-    ListingVariation ||--o{ MarketplacePriceUpdate : records
-    Order ||--|{ OrderItem : contains
-    OrderItem ||--|{ OrderUnit : fulfills
-    Product ||--o{ OrderItem : identifies
-    ListingVariation ||--o{ OrderItem : purchased_as
-    Order ||--|{ OrderUnit : tracks
-    ListingVariation ||--o{ OrderUnit : fulfills_as
-    Product ||--o{ OrderUnit : purchased_from
-    Order ||--o| Refund : may_have
-```
-
 | Model | Purpose |
 |---|---|
-| `Product` | Imported provider product details and USD cost. |
+| `Product` | Imported raw data from provider-products.csv or .json |
 | `PlatformConfig` | Markup, exchange rate, and commission setting for each platform. |
 | `Listing` | A group of products for one platform, country, and plan type. |
 | `ListingVariation` | A sellable data-and-days option mapped to one provider product, with its default price and optional price override. |
