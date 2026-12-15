@@ -7,11 +7,25 @@ This is my eSIM catalogue and order management assessment project. It imports pr
 Start the app, then open a page below:
 Listing & Pricing is the home page. The other pages are linked in the navbar.
 
-| Listing & Pricing | [http://localhost:3000/](http://localhost:3000/) | Browse grouped listings, edit names and prices, and add items to a mock order cart. |
-| Incoming Orders | [http://localhost:3000/orders.html](http://localhost:3000/orders.html) | Filter orders, check delivery and profit, update order status, or request a mock refund. Each eSIM unit has its own QR link. |
-| Refunds | [http://localhost:3000/refunds.html](http://localhost:3000/refunds.html) | Review refund requests and enter the buyer give-back and provider credit separately in RM. |
-| Reports | [http://localhost:3000/reports.html](http://localhost:3000/reports.html) | View sales, costs, refunds, and profit by platform and order. The figures use mock order data. |
-| Config | [http://localhost:3000/config.html](http://localhost:3000/config.html) | Set the backend URL, import CSV or JSON data, change pricing settings, and regenerate listings. |
+Listing & Pricing
+[http://localhost:3000/](http://localhost:3000/)
+Browse grouped listings, edit names and prices, and add items to a mock order cart.
+
+Incoming Orders
+[http://localhost:3000/orders.html](http://localhost:3000/orders.html)
+Filter orders, check delivery and profit, update order status, or request a mock refund. Each eSIM unit has its own QR link.
+
+Refunds
+[http://localhost:3000/refunds.html](http://localhost:3000/refunds.html) 
+Review refund requests and enter the buyer give-back and provider credit separately in RM.
+
+Reports
+[http://localhost:3000/reports.html](http://localhost:3000/reports.html) 
+View sales, costs, refunds, and profit by platform and order. The figures use mock order data.
+
+Config
+[http://localhost:3000/config.html](http://localhost:3000/config.html) 
+Set the backend URL, import CSV or JSON data, change pricing settings, and regenerate listings.
 
 ## Why I used these tools
 
